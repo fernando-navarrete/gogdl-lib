@@ -9,7 +9,6 @@
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": { "minimumReleaseAge": null, "enabled": true },
-  "ignoreDeps": ["gogdl-lib-ci"],
   "constraints": { "rust": "1.99.0" },
   "lockFileMaintenance": {
     "description": "Off: it runs a plain `cargo update`, which bypasses the 7-day age check for every transitive crate.",
@@ -58,7 +57,7 @@
       "groupName": "minor and patch"
     },
     {
-      "description": "The toolchain is always its own MR (D4). It stays red on the .toolchain check until ci/build-image.sh is run and image: in .gitlab-ci.yml is pushed onto the branch.",
+      "description": "The toolchain is always its own MR (D4). It stays red on the .toolchain check until rust:<ver> exists in infra/ci-images and the new image: digest in .gitlab-ci.yml is pushed onto the branch.",
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["rust"],
       "groupName": "rust toolchain"

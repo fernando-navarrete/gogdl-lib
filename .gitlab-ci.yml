@@ -1,32 +1,26 @@
-# CI/CD for gogdl-lib. Runs on the self-hosted runner on thinkcentre.home (Docker executor), same
-# setup as gogdl_flutter's and lumen's .gitlab-ci.yml. See devlog/v1.1.0-foundation.md (Phases 5 and 6):
+# CI/CD for gogdl-lib on gitlab.ferlabs.io (the instance runner, Docker executor), same setup as
+# gogdl_flutter's and lumen's .gitlab-ci.yml. See devlog/v1.1.0-foundation.md (Phases 5 and 6):
 # the `check` stage gates everything, and the `release` stage publishes a GitLab release on
 # vX.Y.Z tags.
 # This crate has no private dependencies, so the check and release jobs need no deploy key,
 # and neither does the manual `downstream` job (see it below).
 #
-# Jobs run in a prebuilt image (ci/Dockerfile: apt packages and the pinned rustup toolchain),
-# so none of them touches apt or rustup: the network is slow and the runner is small. The
-# runner shares the host's docker through its mounted docker.sock, so the image is built on the
-# host with `ci/build-image.sh` and jobs see it directly. Rebuild it after bumping the channel
-# in rust-toolchain.toml or changing ci/Dockerfile (update `image:` below to the printed name; the `.toolchain` check
-# fails a job whose image has a stale Rust). The runner's config.toml (volume
-# `gitlab-runner-config`) must not force pulls, under [runners.docker]:
-#   pull_policy = ["if-not-present"]
-# (or allowed_pull_policies including it), then `docker service update --force gitlab-runner`.
-#
-# If a job fails to resolve thinkcentre.home, the runner's containers aren't seeing the LAN's
-# /etc/hosts entry (it's a hosts-file entry, not real DNS). Fix it in
-# /etc/gitlab-runner/config.toml under [runners.docker]:
-#   extra_hosts = ["thinkcentre.home:192.168.8.234"]
-# then restart the runner (`sudo gitlab-runner restart`).
+# Jobs run in the shared `rust:<version>` image from infra/ci-images
+# (registry.ferlabs.io/infra/ci-images/rust, Debian bookworm + the pinned rustup toolchain +
+# cargo-deny + the ferlabs root CA), so none of them touches apt or rustup. It is pinned by
+# digest, so `pull_policy: if-not-present` can't go stale; jobs pull it with CI_JOB_TOKEN (the
+# gogdl group is on ci-images' job-token allowlist). ci-images rebuilds it weekly for apt security
+# updates, and Renovate then opens a digest MR. To bump Rust: add `rust:<new>` in infra/ci-images
+# first (its README, "Adding or bumping a version"), then change rust-toolchain.toml,
+# renovate.json `constraints.rust` and `image:` below in one MR. The `.toolchain` check fails a
+# job whose image has a different Rust.
 
 # Pipelines run on merge requests, on main, on vX.Y.Z tags and on manual runs from the web UI
 # (Build -> Pipelines -> Run pipeline, any branch). A branch with an open MR runs only the MR
 # pipeline, and a pushed branch without an MR runs nothing. A scheduled pipeline runs only the jobs
 # that name its SCHEDULE (`audit` and `scan` on SCHEDULE=scan, `renovate` on
 # SCHEDULE=renovate). `scan` (OSV-Scanner) and `secrets` (gitleaks) run upstream images from ghcr.io, and
-# `renovate-config` the Renovate image: the only jobs not on the local CI image.
+# `renovate-config` the Renovate image: the only jobs not on the ci-images image.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
@@ -45,7 +39,7 @@ stages:
 default:
   interruptible: true # with "Auto-cancel redundant pipelines" on, a new push cancels the older run
   image:
-    name: gogdl-lib-ci:rust-1.99.0-r3
+    name: registry.ferlabs.io/infra/ci-images/rust:1.99.0@sha256:7113a5213a29da3dd2c31412164ec15a9b5a6864a8e6285425de6025509617f4
     pull_policy: if-not-present
 
 # Everything that gets cached must live inside the project dir. The toolchain is in the image
@@ -64,7 +58,7 @@ variables:
       want=$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' rust-toolchain.toml)
       have=$(cat /opt/rust-version)
       if [ "$want" != "$have" ]; then
-        echo "CI image has Rust $have but rust-toolchain.toml pins $want: rebuild it with ci/build-image.sh and update image: in .gitlab-ci.yml" >&2
+        echo "CI image has Rust $have but rust-toolchain.toml pins $want: add or bump rust:$want in infra/ci-images, then update the image: digest in .gitlab-ci.yml" >&2
         exit 1
       fi
     - rustc --version
@@ -132,7 +126,7 @@ doc:
     - cargo doc --no-deps --locked
 
 # RustSec advisories, crates.io-only sources, licenses and duplicate versions, per deny.toml.
-# cargo-deny is baked into the image (ci/Dockerfile). Its advisory database lands under
+# cargo-deny is baked into the image (infra/ci-images rust/Dockerfile). Its advisory database lands under
 # CARGO_HOME, so it is cached; each run then fetches only the new advisories.
 audit:
   stage: check
@@ -228,9 +222,10 @@ renovate-config:
     - renovate-config-validator --strict renovate.json
 
 # Opens the dependency MRs per renovate.json. Only on the SCHEDULE=renovate pipeline schedule.
-# RENOVATE_TOKEN (project access token, api + write_repository, role Developer) and GITHUB_COM_TOKEN
-# (no permissions, for changelog lookups) are protected, masked variables scoped to the `renovate`
-# environment, which only this job uses, so no job that runs cargo (and any build.rs) sees them.
+# RENOVATE_TOKEN (project access token, api + write_repository, role Developer), GITHUB_COM_TOKEN
+# (no permissions, for changelog lookups) and CI_IMAGES_REGISTRY_TOKEN (read_registry on
+# infra/ci-images, so Renovate can read the CI image's digests) are protected, masked variables
+# scoped to the `renovate` environment, which only this job uses, so no job that runs cargo (and any build.rs) sees them.
 # The image has no cargo: Renovate installs Rust on demand (containerbase, not rustup, so
 # rust-toolchain.toml is ignored) at the version pinned in renovate.json `constraints.rust`, which
 # must equal the channel in rust-toolchain.toml (the toolchain MR bumps both). Its downloads and
@@ -262,7 +257,10 @@ renovate:
     LOG_LEVEL: info
   script:
     - '[ -n "$RENOVATE_TOKEN" ] || { echo "RENOVATE_TOKEN is not set (protected, environment scope renovate)"; exit 1; }'
-    # thinkcentre.home uses a private CA: the runner's tls-ca-file covers Node (Renovate) and git.
+    - '[ -n "$CI_IMAGES_REGISTRY_TOKEN" ] || { echo "CI_IMAGES_REGISTRY_TOKEN is not set (protected, environment scope renovate)"; exit 1; }'
+    # Registry credentials for the CI image's digest lookups, kept out of renovate.json.
+    - export RENOVATE_HOST_RULES="[{\"hostType\":\"docker\",\"matchHost\":\"registry.ferlabs.io\",\"username\":\"renovate\",\"password\":\"$CI_IMAGES_REGISTRY_TOKEN\"}]"
+    # gitlab.ferlabs.io uses a private CA: the runner's tls-ca-file covers Node (Renovate) and git.
     - |
       if [ -n "${CI_SERVER_TLS_CA_FILE:-}" ]; then
         export NODE_EXTRA_CA_CERTS="$CI_SERVER_TLS_CA_FILE" GIT_SSL_CAINFO="$CI_SERVER_TLS_CA_FILE"
@@ -293,8 +291,8 @@ release:
   cache: []
   script:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    # The git fetch below and glab, which creates the release, both talk to https://thinkcentre.home,
-    # signed by a private CA the image doesn't trust. The runner hands that CA to jobs as
+    # The git fetch below and glab, which creates the release, both talk to https://gitlab.ferlabs.io,
+    # signed by the ferlabs private CA, which this third-party image doesn't trust. The runner hands that CA to jobs as
     # CI_SERVER_TLS_CA_FILE when its config.toml has tls-ca-file, so add it to the trust store (git
     # and Go both read this bundle) before the fetch: gogdl_flutter's v1.3.1 release failed on it.
     - |

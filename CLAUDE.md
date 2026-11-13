@@ -90,7 +90,7 @@ When a method is added, changed or removed on `GogDl`, update this table and `CH
   script replies per request and hold a connection open mid-body.
 - `tests/public_types.rs` and `tests/fixtures/`: an integration test that builds every public type
   from outside the crate, and scrubbed captures of real responses.
-- `ci/`, `tool/`, `.githooks/`, `.gitlab-ci.yml`: see **Gates** and **Releasing**.
+- `tool/`, `.githooks/`, `.gitlab-ci.yml`: see **Gates** and **Releasing**.
 - `README.md`, `LICENSE-MIT`, `LICENSE-APACHE`: what the GitHub mirror shows.
 - `SECURITY.md` (supply-chain policy), `deny.toml`, `.gitleaks.toml`: what the `audit` and `secrets` jobs enforce.
 - `renovate.json`: the dependency-update policy; the `renovate-config` job validates it.
@@ -132,10 +132,12 @@ history on `main` and tags. Locally, optional: `docker run --rm -v "$PWD:/repo:r
 Once per clone, `git config core.hooksPath .githooks` enables a pre-commit hook that runs
 `cargo fmt --check` when a `.rs` file is staged. `git commit --no-verify` skips it; CI still checks.
 
-The toolchain is pinned in `rust-toolchain.toml`. CI runs in `gogdl-lib-ci:rust-<version>-r<revision>`
-(`ci/Dockerfile`), built on the runner host with `ci/build-image.sh`; rebuild it and update `image:`
-in `.gitlab-ci.yml` when the channel or `ci/Dockerfile` changes, bumping `IMAGE_REVISION` for the latter (the
-`.toolchain` check fails a job on a stale channel). Every image is pinned by `@sha256`, and `rustup-init` by hash.
+The toolchain is pinned in `rust-toolchain.toml`. CI runs in the shared
+`registry.ferlabs.io/infra/ci-images/rust:<version>` image, pinned by digest (its Debian digest,
+`rustup-init` hash and `cargo-deny` version are pinned in `infra/ci-images`). To bump the channel, add
+`rust:<new>` in `infra/ci-images` first, then change `rust-toolchain.toml`, `renovate.json`
+`constraints.rust` and the `image:` digest in one MR (the `.toolchain` check fails a job on a mismatch).
+Renovate opens a digest MR after ci-images' weekly rebuild. Every image is pinned by `@sha256`.
 Pipelines run on merge requests, `main`, `vX.Y.Z` tags and manual web runs; a branch with no MR runs
 nothing. `main` is protected (no direct pushes; merge requests only, fast-forward with squash, pipelines
 must succeed, all threads resolved) and so are the `v*` tags (only a maintainer creates one; none is
