@@ -7,7 +7,9 @@
 
 [advisories]
 # An accepted advisory goes in `ignore` with a reason, plus a GAPS entry.
-ignore = []
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, not vulnerable. DateTime<Utc> is in the public API, so replacing it is breaking: planned for v1.6.0 (GAPS \"Low — style / clippy\")" },
+]
 yanked = "deny"
 unmaintained = "all"
 unsound = "all"

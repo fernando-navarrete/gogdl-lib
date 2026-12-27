@@ -1,6 +1,6 @@
 # GAPS.md
 
-Open findings for `gogdl-lib`. Current tree: **`main`**, `Cargo.toml` at `1.4.3`. The newest tag is **`v1.4.3`**. `v1.1.6` and
+Open findings for `gogdl-lib`. Current tree: **`main`**, `Cargo.toml` at `1.4.4`. The newest tag is **`v1.4.4`**. `v1.1.6` and
 `v1.2.0`–`v1.2.3` were cut on `feat/v1.2.0-download-management`, which has been fast-forwarded into
 `main`. Their decisions are in `devlog/v1.2.0-download-management.md` (`v1.1.x`: `devlog/v1.1.0-foundation.md`; CI/CD:
 `devlog/v1.2.x-ci-cd.md`; `v1.3.0`–`v1.3.2`: `devlog/v1.3.0-library.md`; `v1.4.0`–`v1.4.3`: `devlog/v1.4.0-errors-and-cleanup.md`). `v1.0.11` (`d5b43e6`) includes the owned-products
@@ -14,7 +14,8 @@ needs the `_ => {}` arms recorded in the `v1.3.0` devlog.
 
 `v1.4.0`–`v1.4.3` shipped: a status-aware `AuthError`, `GogDlError::SavesError`, `#[non_exhaustive]` on every
 error enum, the dead variants and items removed, `repair_game` deprecated, then two internal `HttpClient`
-cleanups and a dependency trim. See `devlog/v1.4.0-errors-and-cleanup.md`.
+cleanups and a dependency trim. See `devlog/v1.4.0-errors-and-cleanup.md`. `v1.4.4` is dependency updates only:
+patched `serde_json` and `url` floors, and an accepted advisory for `chrono` (see "Low — style / clippy").
 
 **What changed since the last full pass of this document (`e4596b6`, `v1.0.4`), 13 commits in all:**
 
@@ -625,6 +626,11 @@ in `v1.3.0` (once planned as the patches `v1.2.4` and `v1.2.5`).
   steps. There is no `api.md`; rustdoc stays the per-item spec.
 
 ## Low — style / clippy
+
+- [ ] **`chrono` is unmaintained** (RUSTSEC-2026-0543: every version, no fix; not a vulnerability). `deny.toml`
+  ignores the advisory. Replace it with `jiff` or `time`, then drop the ignore. **Breaking:** `DateTime<Utc>` is
+  the type of `GameBuild::date_published`, `SaveFile::last_modified` and the Proton release's `created_at`,
+  `updated_at` and `published_at`, and the bridge calls `date_published.timestamp()`. Planned for `v1.6.0`.
 
 - [x] **`Auth::is_valid`'s 60s margin had the wrong sign, and `SavesAuth::is_valid` copied it.**
   Fixed in `v1.1.2`: both counted a token as usable for 60 seconds *past* expiry (`t > now - 60`),

@@ -4,6 +4,17 @@ One section per tag, newest first. Consumers pin this crate by git tag. A change
 behind an unchanged signature is called out as **Behavior change**, and a signature change as
 **Breaking**. The `v0.x` and `-restart` tags predate this file and aren't covered.
 
+## 1.4.4
+
+Security and dependency updates; no signature, error or event changes.
+
+* `serde_json` is at least `1.0.157` (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659) and `url` at
+  least `2.5.9` (RUSTSEC-2026-0592), so a consumer that takes this tag gets the patched versions.
+* `Cargo.lock` only: `tokio` 1.54.2, `serde` 1.0.230, `chrono` 0.4.46, `bytes`, `rand`, `tar`, `flate2`,
+  `async-compression` and `pin-project-lite`. No crate is added.
+* `chrono` is now flagged as unmaintained (RUSTSEC-2026-0543, not a vulnerability). It stays for now, since
+  its `DateTime<Utc>` is in the public API.
+
 ## 1.4.3
 
 Dependency trim; no signature, error or event changes.

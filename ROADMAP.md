@@ -10,7 +10,7 @@ numbered.
 - **Patch** (`1.x.y`): one tag per small, self-contained fix or addition.
 - **Minor** (`1.x.0`): a big update, meaning a feature set or cross-cutting refactor. Patches then
   continue from `.1` under that minor.
-- Tags use the existing `vX.Y.Z` format. `v1.1.0`–`v1.1.6`, `v1.2.0`–`v1.2.3`, `v1.3.0`–`v1.3.2` and `v1.4.0`–`v1.4.3` shipped. Next is
+- Tags use the existing `vX.Y.Z` format. `v1.1.0`–`v1.1.6`, `v1.2.0`–`v1.2.3`, `v1.3.0`–`v1.3.2` and `v1.4.0`–`v1.4.4` shipped. Next is
   the stage **`v1.5.0`**. There is no `v1.2.4` or `v1.2.5` (`clear_cache` and `remove_products` rode `v1.3.0`). The old `-restart`/`-debug` tags stay, but nothing new is tagged that way.
 - For each release, on a release branch: bump `version` in `Cargo.toml` to match the tag (the
   `v1.0.1` mismatch in GAPS "Low — style / clippy" must not happen again), tick the item(s) in
@@ -254,6 +254,7 @@ Follow-up patches (`v1.4.1+`), one per tag:
 2. `v1.4.2`: an `AsyncWrite` sink for `stream_chunk`, removing the per-read box and lock, and the
    double clones in `engine.rs`.
 3. `v1.4.3`: trim `rand` and `tar` default features.
+4. `v1.4.4`: dependency updates, with the patched `serde_json` and `url` as floors.
 
 ## v1.5.0 — Cloud saves (for bridge `v1.6.0`)
 
@@ -282,6 +283,8 @@ Items with no Lumen stage yet. Each can ship as a patch as soon as it's ready.
 - Check Proton tarballs against the `.sha512sum` asset while streaming (bridge §7.8, GAPS "Medium —
   Proton").
 - `i64` (or `u64`) product ids (**breaking**, lockstep with the bridge and Lumen) (bridge §7.9).
+- Replace the unmaintained `chrono` with `jiff` or `time` (**breaking**: `DateTime<Utc>` is public) and drop its
+  `ignore` in `deny.toml` (GAPS "Low — style / clippy").
 - Retry a timed-out Proton tarball and saves download like game chunks, and give `put_stream` a
   timeout that tracks upload progress instead of the bridge client's 30s `read_timeout`, which a
   slow save upload trips (bridge §7.11).
