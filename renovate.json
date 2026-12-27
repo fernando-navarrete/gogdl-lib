@@ -9,7 +9,7 @@
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": { "minimumReleaseAge": null, "enabled": true },
-  "constraints": { "rust": "1.99.0" },
+  "constraints": { "rust": "1.100.1" },
   "lockFileMaintenance": {
     "description": "Off: it runs a plain `cargo update`, which bypasses the 7-day age check for every transitive crate.",
     "enabled": false

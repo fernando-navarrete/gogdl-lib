@@ -39,7 +39,7 @@ stages:
 default:
   interruptible: true # with "Auto-cancel redundant pipelines" on, a new push cancels the older run
   image:
-    name: registry.ferlabs.io/infra/ci-images/rust:1.99.0@sha256:7113a5213a29da3dd2c31412164ec15a9b5a6864a8e6285425de6025509617f4
+    name: registry.ferlabs.io/infra/ci-images/rust:1.100.1@sha256:c9ea7a624fa59058c827fd4d449cdd523286cc7e3a4177c75b72a99f0b8cf881
     pull_policy: if-not-present
 
 # Everything that gets cached must live inside the project dir. The toolchain is in the image
